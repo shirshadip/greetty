@@ -36,6 +36,7 @@
     "clsx": "^2.1.1",
     "drizzle-orm": "^0.45.4",
     "files-sdk": "^3.3.3",
+    "gifenc": "^1.0.3",
     "jspdf": "^4.2.1",
     "konva": "^10.14.0",
     "lucide-react": "^1.98.0",

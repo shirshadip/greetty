@@ -15,11 +15,30 @@ import type { PageContent } from "@/types/editor";
 function loadImage(src: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
     const img = new window.Image();
-    img.crossOrigin = "anonymous";
+    if (!src.startsWith("data:") && !src.startsWith("blob:")) {
+      img.crossOrigin = "anonymous";
+    }
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null);
     img.src = src;
   });
+}
+
+export async function cropDataUrlHalf(
+  dataUrl: string,
+  half: "left" | "right",
+): Promise<string> {
+  const img = await loadImage(dataUrl);
+  if (!img) return dataUrl;
+  const halfW = Math.max(1, Math.floor(img.naturalWidth / 2));
+  const canvas = document.createElement("canvas");
+  canvas.width = halfW;
+  canvas.height = Math.max(1, img.naturalHeight);
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return dataUrl;
+  const sx = half === "left" ? 0 : img.naturalWidth - halfW;
+  ctx.drawImage(img, sx, 0, halfW, img.naturalHeight, 0, 0, halfW, canvas.height);
+  return canvas.toDataURL("image/png");
 }
 
 export async function renderPageToDataUrl(
@@ -79,6 +98,12 @@ export async function renderPageToDataUrl(
           align: el.align,
           lineHeight: el.lineHeight ?? 1.25,
           letterSpacing: el.letterSpacing ?? 0,
+          stroke: el.stroke,
+          strokeWidth: el.strokeWidth ?? 0,
+          shadowColor: el.shadowColor,
+          shadowBlur: el.shadowBlur ?? 0,
+          shadowOffsetX: el.shadowOffsetX ?? 0,
+          shadowOffsetY: el.shadowOffsetY ?? 0,
         }),
       );
       continue;

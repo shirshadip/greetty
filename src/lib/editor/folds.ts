@@ -1,6 +1,6 @@
 // Adapted from greetty-phase3.zip (lib/store.js) for Greetty's TypeScript fold model.
 
-import type { FoldType } from "@/types/card";
+import type { FoldType, PageRole } from "@/types/card";
 
 export interface FoldPanelSpec {
   inLabel: string;
@@ -13,6 +13,19 @@ export interface FoldGeometry {
   /** Index of the stationary center panel around which wings hinge. */
   center: number;
   panels: FoldPanelSpec[];
+}
+
+export interface PanelPageLike {
+  id: string;
+  position: number;
+  role: PageRole;
+}
+
+export interface PanelSlotAssignment<T extends PanelPageLike> {
+  out: T | null;
+  in: T | null;
+  /** Optional crop side when a single full-width cover wraps across two gatefold doors. */
+  outCrop?: "left" | "right";
 }
 
 const P = (inLabel: string, outLabel: string, w = 1): FoldPanelSpec => ({
@@ -60,3 +73,94 @@ export const FOLD_GEOMETRIES: Record<FoldType, FoldGeometry> = {
     ],
   },
 };
+
+/**
+ * Maps an ordered card `pages` list onto physical 3D panel faces (`out` / `in`)
+ * using `page.role` rather than naive `index * 2` pairing.
+ */
+export function mapPagesToPanelSlots<T extends PanelPageLike>(
+  fold: FoldType,
+  pages: readonly T[],
+): Array<PanelSlotAssignment<T>> {
+  const sorted = [...pages].sort((a, b) => a.position - b.position);
+
+  if (fold === "single") {
+    const front =
+      sorted.find((p) => p.role === "flat" || p.role === "front_cover") ??
+      sorted[0] ??
+      null;
+    const back =
+      sorted.find((p) => p.id !== front?.id && p.role === "back_cover") ??
+      sorted.find((p) => p.id !== front?.id) ??
+      null;
+    return [{ in: front, out: back }];
+  }
+
+  const front =
+    sorted.find((p) => p.role === "front_cover") ?? sorted[0] ?? null;
+  const back =
+    sorted.find((p) => p.id !== front?.id && p.role === "back_cover") ?? null;
+  const insides = sorted.filter(
+    (p) => p.id !== front?.id && p.id !== back?.id,
+  );
+
+  if (fold === "bifold") {
+    return [
+      { out: front, in: insides[0] ?? null },
+      { out: back, in: insides[1] ?? null },
+    ];
+  }
+
+  if (fold === "trifold") {
+    return [
+      { out: front, in: insides[0] ?? null },
+      { out: back, in: insides[1] ?? null },
+      { out: insides[3] ?? null, in: insides[2] ?? null },
+    ];
+  }
+
+  if (fold === "gatefold") {
+    const rightDoorOut = insides[3] ?? null;
+    if (rightDoorOut) {
+      return [
+        { out: front, in: insides[0] ?? null },
+        { out: back, in: insides[1] ?? null },
+        { out: rightDoorOut, in: insides[2] ?? null },
+      ];
+    }
+    return [
+      { out: front, outCrop: front ? "left" : undefined, in: insides[0] ?? null },
+      { out: back, in: insides[1] ?? null },
+      { out: front, outCrop: front ? "right" : undefined, in: insides[2] ?? null },
+    ];
+  }
+
+  // accordion (4 panels, center = 0)
+  return [
+    { out: back, in: insides[0] ?? null },
+    { out: insides[4] ?? null, in: insides[1] ?? null },
+    { out: insides[5] ?? null, in: insides[2] ?? null },
+    { out: front, in: insides[3] ?? null },
+  ];
+}
+
+export function getAnimatedPanelSummary<T extends PanelPageLike>(
+  fold: FoldType,
+  pages: readonly T[],
+): string {
+  const count = pages.length;
+  if (fold === "single") {
+    if (count <= 1) return "1 page (3D showcase tilt)";
+    if (count === 2) return "2 pages (front & back flip)";
+    return `${count} pages (flips through every page)`;
+  }
+
+  const slots = mapPagesToPanelSlots(fold, pages);
+  const assignedIds = new Set<string>();
+  for (const slot of slots) {
+    if (slot.out) assignedIds.add(slot.out.id);
+    if (slot.in) assignedIds.add(slot.in.id);
+  }
+  const n = assignedIds.size;
+  return `${n} ${n === 1 ? "panel" : "panels"} mapped across ${slots.length} folding leaves`;
+}
