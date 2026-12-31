@@ -1,11 +1,13 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { auth } from "@clerk/nextjs/server";
+import { AppFooter } from "@/components/app-footer";
 import { AppHeader } from "@/components/app-header";
 import { TemplateDiscoveryClient } from "@/components/templates/template-discovery-client";
 import { Skeleton } from "@/components/ui/skeleton";
 import { isDatabaseConfigured } from "@/db";
 import { isAdminUserId } from "@/lib/admin";
+import { getCanonicalAlternates } from "@/lib/site-config";
 import { templateFilterQuerySchema } from "@/lib/template-validation";
 import {
   getCategoryCounts,
@@ -19,6 +21,7 @@ export const metadata: Metadata = {
   title: "Templates",
   description:
     "Browse editable, foldable greeting card templates for birthdays, weddings, anniversaries, festivals, thank you notes, and invitations.",
+  alternates: getCanonicalAlternates("/templates"),
 };
 
 function DiscoverySkeleton() {
@@ -116,6 +119,7 @@ export default function TemplatesPage({
           <TemplatesContent searchParams={searchParams} />
         </Suspense>
       </main>
+      <AppFooter />
     </div>
   );
 }

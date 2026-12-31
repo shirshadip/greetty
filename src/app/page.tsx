@@ -1,11 +1,32 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import { AppFooter } from "@/components/app-footer";
 import { AppHeader } from "@/components/app-header";
-import { BrandLogo } from "@/components/brand-logo";
 import { FoldPreview } from "@/components/fold-preview";
 import { HeroCardDemo } from "@/components/hero-card-demo";
 import { Button } from "@/components/ui/button";
 import { FOLD_OPTIONS } from "@/lib/cards";
+import {
+  SITE_NAME,
+  SITE_TAGLINE,
+  getCanonicalAlternates,
+} from "@/lib/site-config";
+
+export const metadata: Metadata = {
+  title: {
+    absolute: `${SITE_NAME} – ${SITE_TAGLINE}`,
+  },
+  description:
+    "Create, customize, preview and share beautiful greeting cards with Greetty.",
+  alternates: getCanonicalAlternates("/"),
+  openGraph: {
+    title: `${SITE_NAME} – ${SITE_TAGLINE}`,
+    description:
+      "Create, customize, preview and share beautiful greeting cards with Greetty.",
+    type: "website",
+  },
+};
 
 const FEATURES = [
   {
@@ -189,26 +210,7 @@ export default function HomePage() {
         </section>
       </main>
 
-      <footer className="border-t border-border/80 bg-card/50">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 py-8 text-xs text-muted-foreground sm:flex-row sm:px-6">
-          <BrandLogo showWordmark />
-          <div className="flex flex-wrap items-center justify-center gap-5">
-            <Link href="/dashboard" className="hover:text-foreground">
-              Dashboard
-            </Link>
-            <Link href="/templates" className="hover:text-foreground">
-              Templates
-            </Link>
-            <Link href="/shared" className="hover:text-foreground">
-              Shared with me
-            </Link>
-            <Link href="/profile" className="hover:text-foreground">
-              Profile
-            </Link>
-          </div>
-          <span>Greetty · Phase 1 Foundation</span>
-        </div>
-      </footer>
+      <AppFooter />
     </div>
   );
 }

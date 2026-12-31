@@ -6,6 +6,12 @@ import { PwaRegister } from "@/components/pwa-register";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { isClerkConfigured } from "@/lib/auth";
+import {
+  SITE_DESCRIPTION,
+  SITE_NAME,
+  SITE_TAGLINE,
+  getMetadataBase,
+} from "@/lib/site-config";
 import "./globals.css";
 
 const plusJakarta = Plus_Jakarta_Sans({
@@ -33,15 +39,22 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
+  metadataBase: getMetadataBase(),
   title: {
-    default: "Greetty — Animated, Foldable Greeting Cards",
-    template: "%s · Greetty",
+    default: `${SITE_NAME} – ${SITE_TAGLINE}`,
+    template: `%s | ${SITE_NAME}`,
   },
   description:
-    "Design expressive, animated, foldable greeting cards in 2D, preview them opening in 3D, export print-ready PDFs or videos, and share privately or with a link.",
+    "Create, customize, preview and share beautiful greeting cards with Greetty.",
+  openGraph: {
+    siteName: SITE_NAME,
+    type: "website",
+    title: `${SITE_NAME} – ${SITE_TAGLINE}`,
+    description: SITE_DESCRIPTION,
+  },
   appleWebApp: {
     capable: true,
-    title: "Greetty",
+    title: SITE_NAME,
     statusBarStyle: "default",
   },
 };

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { BrandLogo } from "@/components/brand-logo";
 import { FoldPreview } from "@/components/fold-preview";
 
@@ -64,6 +65,17 @@ export function AuthShell({ title, subtitle, children }: AuthShellProps) {
           <p className="mt-1.5 text-sm text-muted-foreground">{subtitle}</p>
         </div>
         {children}
+        <p className="mt-6 text-center text-xs text-muted-foreground">
+          By continuing, you agree to Greetty&apos;s{" "}
+          <Link href="/terms" className="underline underline-offset-2 hover:text-foreground">
+            Terms of Service
+          </Link>{" "}
+          and{" "}
+          <Link href="/privacy" className="underline underline-offset-2 hover:text-foreground">
+            Privacy Policy
+          </Link>
+          .
+        </p>
       </main>
     </div>
   );

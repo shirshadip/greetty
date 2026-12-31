@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { auth } from "@clerk/nextjs/server";
+import { AppFooter } from "@/components/app-footer";
 import { AppHeader } from "@/components/app-header";
 import { TemplatePreviewClient } from "@/components/templates/template-preview-client";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -80,6 +81,7 @@ export default function TemplateDetailPage({
           <TemplateDetailContent params={params} />
         </Suspense>
       </main>
+      <AppFooter />
     </div>
   );
 }
