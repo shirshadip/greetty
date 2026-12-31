@@ -144,15 +144,30 @@ export function mapPagesToPanelSlots<T extends PanelPageLike>(
   ];
 }
 
+export function getFoldFaceCapacity(fold: FoldType): number {
+  if (fold === "single") return 2;
+  return FOLD_GEOMETRIES[fold].panels.length * 2;
+}
+
+export function needsFlipDeckForAllPages<T extends PanelPageLike>(
+  fold: FoldType,
+  pages: readonly T[],
+): boolean {
+  return pages.length >= 3 && (fold === "single" || pages.length > getFoldFaceCapacity(fold));
+}
+
 export function getAnimatedPanelSummary<T extends PanelPageLike>(
   fold: FoldType,
   pages: readonly T[],
+  mode: "open" | "close" | "open-close" | "all-pages" = "open-close",
 ): string {
   const count = pages.length;
+  if (mode === "all-pages" || needsFlipDeckForAllPages(fold, pages)) {
+    return `All ${count} pages (smooth flip through every page)`;
+  }
   if (fold === "single") {
     if (count <= 1) return "1 page (3D showcase tilt)";
-    if (count === 2) return "2 pages (front & back flip)";
-    return `${count} pages (flips through every page)`;
+    return "2 pages (front & back flip)";
   }
 
   const slots = mapPagesToPanelSlots(fold, pages);
@@ -162,5 +177,5 @@ export function getAnimatedPanelSummary<T extends PanelPageLike>(
     if (slot.in) assignedIds.add(slot.in.id);
   }
   const n = assignedIds.size;
-  return `${n} ${n === 1 ? "panel" : "panels"} mapped across ${slots.length} folding leaves`;
+  return `${n} ${n === 1 ? "panel" : "panels"} across ${slots.length} folding leaves + back cover`;
 }

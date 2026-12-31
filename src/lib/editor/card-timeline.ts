@@ -4,7 +4,7 @@
 
 import type { FoldType } from "@/types/card";
 
-export type CardAnimationMode = "open" | "close" | "open-close";
+export type CardAnimationMode = "open" | "close" | "open-close" | "all-pages";
 export type CardAnimationEasing = "smooth" | "gentle" | "spring";
 
 export interface CardAnimationOptions {
@@ -42,6 +42,13 @@ export const DEFAULT_CARD_ANIMATION_OPTIONS: Record<
     transitionSec: 1.15,
     holdClosedSec: 0.45,
     holdOpenSec: 0.9,
+  },
+  "all-pages": {
+    mode: "all-pages",
+    easing: "smooth",
+    transitionSec: 0.75,
+    holdClosedSec: 0.65,
+    holdOpenSec: 0.65,
   },
 };
 

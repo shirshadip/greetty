@@ -21,13 +21,17 @@ import {
 import {
   ArrowDown,
   ArrowUp,
+  ClipboardPaste,
   Copy,
+  CopyPlus,
   EyeOff,
   Lock,
+  Pencil,
+  Scissors,
   Trash2,
   Unlock,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
 import { useCoarsePointer } from "@/hooks/use-coarse-pointer";
 import {
   buildHeartPoints,
@@ -111,9 +115,9 @@ interface TouchSnapshot {
 }
 
 export function CardCanvas({
-  onRequestEdit,
+  onEditText,
 }: {
-  onRequestEdit?: () => void;
+  onEditText?: (elementId: string) => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<Konva.Stage>(null);
@@ -128,7 +132,6 @@ export function CardCanvas({
     x: number;
     y: number;
   } | null>(null);
-  const [editingTextId, setEditingTextId] = useState<string | null>(null);
 
   const isCoarse = useCoarsePointer();
 
@@ -141,9 +144,14 @@ export function CardCanvas({
   const pan = useEditorStore((s) => s.pan);
   const guides = useEditorStore((s) => s.guides);
 
+  const clipboard = useEditorStore((s) => s.clipboard);
+
   const selectElement = useEditorStore((s) => s.selectElement);
   const updateElement = useEditorStore((s) => s.updateElement);
   const duplicateElement = useEditorStore((s) => s.duplicateElement);
+  const copyElement = useEditorStore((s) => s.copyElement);
+  const cutElement = useEditorStore((s) => s.cutElement);
+  const pasteElement = useEditorStore((s) => s.pasteElement);
   const deleteElement = useEditorStore((s) => s.deleteElement);
   const reorderElement = useEditorStore((s) => s.reorderElement);
   const setZoom = useEditorStore((s) => s.setZoom);
@@ -401,9 +409,6 @@ export function CardCanvas({
     }
   };
 
-  const editingText =
-    elements.find((el) => el.id === editingTextId && el.type === "text") ?? null;
-
   const bgGradient = activePage?.content.backgroundGradient;
   const gradPts = bgGradient
     ? gradientPointsForAngle(cardSize.width, cardSize.height, bgGradient.angle)
@@ -426,7 +431,6 @@ export function CardCanvas({
           if (e.target === e.target.getStage() || e.target.name() === "card-bg") {
             selectElement(null);
             setContextMenu(null);
-            setEditingTextId(null);
           }
         }}
         onTouchStart={handleTouchStart}
@@ -526,13 +530,12 @@ export function CardCanvas({
                         lineHeight={el.lineHeight ?? 1.25}
                         letterSpacing={el.letterSpacing ?? 0}
                         onDblClick={() => {
-                          if (!el.locked) setEditingTextId(el.id);
+                          if (!el.locked) onEditText?.(el.id);
                         }}
                         onDblTap={() => {
                           if (!el.locked) {
                             selectElement(el.id);
-                            onRequestEdit?.();
-                            setEditingTextId(el.id);
+                            onEditText?.(el.id);
                           }
                         }}
                       />
@@ -710,29 +713,6 @@ export function CardCanvas({
         </Layer>
       </Stage>
 
-      {/* Inline quick text editor overlay on double-click / double-tap */}
-      {editingText && editingText.type === "text" && (
-        <div className="absolute inset-x-4 bottom-4 z-30 rounded-2xl border border-border bg-card p-3 paper-shadow-lg md:inset-x-auto md:bottom-auto md:left-1/2 md:top-4 md:w-96 md:-translate-x-1/2">
-          <textarea
-            autoFocus
-            rows={2}
-            value={editingText.text}
-            onChange={(e) =>
-              updateElement(editingText.id, { text: e.target.value })
-            }
-            onKeyDown={(e) => {
-              if (e.key === "Escape") setEditingTextId(null);
-            }}
-            className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring"
-          />
-          <div className="mt-2 flex justify-end">
-            <Button size="sm" onClick={() => setEditingTextId(null)}>
-              Done
-            </Button>
-          </div>
-        </div>
-      )}
-
       {/* Long-press / right-click context menu */}
       {contextMenu && menuTarget && (
         <div
@@ -740,6 +720,50 @@ export function CardCanvas({
           className="absolute z-40 w-48 rounded-2xl border border-border bg-popover p-1.5 paper-shadow-lg"
           style={{ left: contextMenu.x, top: contextMenu.y }}
         >
+          {menuTarget.type === "text" && onEditText && (
+            <button
+              type="button"
+              className="flex min-h-10 w-full items-center gap-2.5 rounded-xl px-3 text-sm font-medium hover:bg-secondary cursor-pointer"
+              onClick={() => {
+                onEditText(menuTarget.id);
+                setContextMenu(null);
+              }}
+            >
+              <Pencil className="size-4" /> Edit text
+            </button>
+          )}
+          <button
+            type="button"
+            className="flex min-h-10 w-full items-center gap-2.5 rounded-xl px-3 text-sm hover:bg-secondary cursor-pointer"
+            onClick={() => {
+              if (cutElement(menuTarget.id)) toast.success("Cut — tap Paste");
+              setContextMenu(null);
+            }}
+          >
+            <Scissors className="size-4" /> Cut
+          </button>
+          <button
+            type="button"
+            className="flex min-h-10 w-full items-center gap-2.5 rounded-xl px-3 text-sm hover:bg-secondary cursor-pointer"
+            onClick={() => {
+              if (copyElement(menuTarget.id)) toast.success("Copied");
+              setContextMenu(null);
+            }}
+          >
+            <Copy className="size-4" /> Copy
+          </button>
+          {clipboard && (
+            <button
+              type="button"
+              className="flex min-h-10 w-full items-center gap-2.5 rounded-xl px-3 text-sm hover:bg-secondary cursor-pointer"
+              onClick={() => {
+                if (pasteElement()) toast.success("Pasted");
+                setContextMenu(null);
+              }}
+            >
+              <ClipboardPaste className="size-4" /> Paste
+            </button>
+          )}
           <button
             type="button"
             className="flex min-h-10 w-full items-center gap-2.5 rounded-xl px-3 text-sm hover:bg-secondary cursor-pointer"
@@ -748,7 +772,7 @@ export function CardCanvas({
               setContextMenu(null);
             }}
           >
-            <Copy className="size-4" /> Duplicate
+            <CopyPlus className="size-4" /> Duplicate
           </button>
           <button
             type="button"

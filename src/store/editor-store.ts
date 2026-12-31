@@ -32,6 +32,7 @@ interface EditorState {
   zoom: number;
   pan: { x: number; y: number };
   guides: SnapGuide[];
+  clipboard: CanvasElement | null;
   saveStatus: SaveStatus;
   isDirty: boolean;
   past: HistorySnapshot[];
@@ -56,6 +57,9 @@ interface EditorState {
   ) => void;
   deleteElement: (id: string) => void;
   duplicateElement: (id: string) => void;
+  copyElement: (id: string) => CanvasElement | null;
+  cutElement: (id: string) => CanvasElement | null;
+  pasteElement: () => CanvasElement | null;
   reorderElement: (id: string, direction: "up" | "down" | "top" | "bottom") => void;
 
   // Page ops
@@ -109,6 +113,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   zoom: 1,
   pan: { x: 0, y: 0 },
   guides: [],
+  clipboard: null,
   saveStatus: "idle",
   isDirty: false,
   past: [],
@@ -276,6 +281,84 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         saveStatus: "idle",
       };
     }),
+
+  copyElement: (id) => {
+    const state = get();
+    const active = state.pages.find((p) => p.id === state.activePageId);
+    const source = active?.content.elements.find((el) => el.id === id);
+    if (!source) return null;
+    const cloned = structuredClone(source);
+    set({ clipboard: cloned });
+    return cloned;
+  },
+
+  cutElement: (id) => {
+    const state = get();
+    const active = state.pages.find((p) => p.id === state.activePageId);
+    const source = active?.content.elements.find((el) => el.id === id);
+    if (!source) return null;
+    const cloned = structuredClone(source);
+    const nextPages = state.pages.map((page) =>
+      page.id === state.activePageId
+        ? {
+            ...page,
+            content: {
+              ...page.content,
+              elements: (page.content.elements ?? []).filter(
+                (el) => el.id !== id,
+              ),
+            },
+          }
+        : page,
+    );
+    set({
+      past: pushPast(state.past, snapshotOf(state)),
+      future: [],
+      pages: nextPages,
+      clipboard: cloned,
+      selectedId: state.selectedId === id ? null : state.selectedId,
+      guides: [],
+      isDirty: true,
+      saveStatus: "idle",
+    });
+    return cloned;
+  },
+
+  pasteElement: () => {
+    const state = get();
+    if (!state.clipboard) return null;
+    const active = state.pages.find((p) => p.id === state.activePageId);
+    if (!active) return null;
+    const pasted: CanvasElement = {
+      ...structuredClone(state.clipboard),
+      id: crypto.randomUUID(),
+      x: Math.round(state.clipboard.x + 20),
+      y: Math.round(state.clipboard.y + 20),
+      locked: false,
+    };
+    const nextPages = state.pages.map((page) =>
+      page.id === state.activePageId
+        ? {
+            ...page,
+            content: {
+              ...page.content,
+              elements: [...(page.content.elements ?? []), pasted],
+            },
+          }
+        : page,
+    );
+    set({
+      past: pushPast(state.past, snapshotOf(state)),
+      future: [],
+      pages: nextPages,
+      selectedId: pasted.id,
+      // Advance clipboard offset so repeated pastes cascade nicely.
+      clipboard: { ...state.clipboard, x: pasted.x, y: pasted.y },
+      isDirty: true,
+      saveStatus: "idle",
+    });
+    return pasted;
+  },
 
   reorderElement: (id, direction) =>
     set((state) => {

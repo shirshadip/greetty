@@ -9,11 +9,16 @@ import {
   AlignRight,
   ArrowDown,
   ArrowUp,
+  ClipboardPaste,
   Copy,
+  CopyPlus,
   Lock,
+  Pencil,
+  Scissors,
   Trash2,
   Unlock,
 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -24,13 +29,21 @@ import {
 import { cn } from "@/lib/utils";
 import { useEditorStore } from "@/store/editor-store";
 
-export function PropertiesPanel() {
+export function PropertiesPanel({
+  onEditText,
+}: {
+  onEditText?: (elementId: string) => void;
+}) {
   const pages = useEditorStore((s) => s.pages);
   const activePageId = useEditorStore((s) => s.activePageId);
   const selectedId = useEditorStore((s) => s.selectedId);
+  const clipboard = useEditorStore((s) => s.clipboard);
   const updateElement = useEditorStore((s) => s.updateElement);
   const deleteElement = useEditorStore((s) => s.deleteElement);
   const duplicateElement = useEditorStore((s) => s.duplicateElement);
+  const copyElement = useEditorStore((s) => s.copyElement);
+  const cutElement = useEditorStore((s) => s.cutElement);
+  const pasteElement = useEditorStore((s) => s.pasteElement);
   const reorderElement = useEditorStore((s) => s.reorderElement);
   const setPageBackground = useEditorStore((s) => s.setPageBackground);
 
@@ -44,6 +57,21 @@ export function PropertiesPanel() {
     const gradient = activePage.content.backgroundGradient;
     return (
       <div className="space-y-5">
+        {clipboard && (
+          <Button
+            type="button"
+            variant="secondary"
+            className="min-h-10 w-full"
+            onClick={() => {
+              pasteElement();
+              toast.success("Pasted onto current page");
+            }}
+          >
+            <ClipboardPaste className="size-4" />
+            Paste &ldquo;{clipboard.name}&rdquo;
+          </Button>
+        )}
+
         <section className="space-y-2.5">
           <Label className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
             Page background
@@ -167,14 +195,48 @@ export function PropertiesPanel() {
 
   return (
     <div className="space-y-5">
-      {/* Quick actions */}
+      {/* Editable element / layer name */}
+      <div className="space-y-1.5">
+        <Label htmlFor="el-name" className="text-xs text-muted-foreground">
+          Layer name
+        </Label>
+        <Input
+          id="el-name"
+          value={selected.name}
+          maxLength={60}
+          onChange={(e) =>
+            updateElement(selected.id, { name: e.target.value })
+          }
+          className="h-9 text-xs"
+        />
+      </div>
+
+      {/* Cut / Copy / Paste / Duplicate actions */}
       <div className="grid grid-cols-4 gap-1.5">
         <Button
           type="button"
           variant="outline"
           size="sm"
-          className="min-h-10 flex-col gap-0.5 px-1 h-auto text-[10px]"
-          onClick={() => duplicateElement(selected.id)}
+          className="h-auto min-h-10 flex-col gap-0.5 px-1 text-[10px]"
+          onClick={() => {
+            if (cutElement(selected.id)) {
+              toast.success("Cut — switch page or tap Paste");
+            }
+          }}
+        >
+          <Scissors className="size-3.5" />
+          Cut
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="h-auto min-h-10 flex-col gap-0.5 px-1 text-[10px]"
+          onClick={() => {
+            if (copyElement(selected.id)) {
+              toast.success("Copied");
+            }
+          }}
         >
           <Copy className="size-3.5" />
           Copy
@@ -183,7 +245,36 @@ export function PropertiesPanel() {
           type="button"
           variant="outline"
           size="sm"
-          className="min-h-10 flex-col gap-0.5 px-1 h-auto text-[10px]"
+          disabled={!clipboard}
+          className="h-auto min-h-10 flex-col gap-0.5 px-1 text-[10px]"
+          onClick={() => {
+            if (pasteElement()) {
+              toast.success("Pasted");
+            }
+          }}
+        >
+          <ClipboardPaste className="size-3.5" />
+          Paste
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="h-auto min-h-10 flex-col gap-0.5 px-1 text-[10px]"
+          onClick={() => duplicateElement(selected.id)}
+        >
+          <CopyPlus className="size-3.5" />
+          Duplicate
+        </Button>
+      </div>
+
+      {/* Arrange / Lock row */}
+      <div className="grid grid-cols-3 gap-1.5">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="h-auto min-h-9 gap-1 px-2 text-xs"
           onClick={() => reorderElement(selected.id, "up")}
         >
           <ArrowUp className="size-3.5" />
@@ -193,7 +284,7 @@ export function PropertiesPanel() {
           type="button"
           variant="outline"
           size="sm"
-          className="min-h-10 flex-col gap-0.5 px-1 h-auto text-[10px]"
+          className="h-auto min-h-9 gap-1 px-2 text-xs"
           onClick={() => reorderElement(selected.id, "down")}
         >
           <ArrowDown className="size-3.5" />
@@ -203,17 +294,27 @@ export function PropertiesPanel() {
           type="button"
           variant="outline"
           size="sm"
-          className="min-h-10 flex-col gap-0.5 px-1 h-auto text-[10px]"
+          className="h-auto min-h-9 gap-1 px-2 text-xs"
           onClick={() => updateElement(selected.id, { locked: !selected.locked })}
         >
           {selected.locked ? <Lock className="size-3.5" /> : <Unlock className="size-3.5" />}
-          {selected.locked ? "Locked" : "Lock"}
+          {selected.locked ? "Unlock" : "Lock"}
         </Button>
       </div>
 
       {/* Text-specific controls */}
       {selected.type === "text" && (
         <section className="space-y-3">
+          {onEditText && (
+            <Button
+              type="button"
+              className="min-h-10 w-full"
+              onClick={() => onEditText(selected.id)}
+            >
+              <Pencil className="size-4" />
+              Edit text
+            </Button>
+          )}
           <div className="space-y-1.5">
             <Label htmlFor="el-text-content" className="text-xs text-muted-foreground">
               Text

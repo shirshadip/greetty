@@ -4,7 +4,6 @@
 // See THIRD_PARTY_NOTICES.md for attribution.
 
 import { useState } from "react";
-import Link from "next/link";
 import {
   ArrowLeft,
   Box,
@@ -30,11 +29,17 @@ export function DesktopEditorChrome({
   preview3D,
   onTogglePreview,
   onShare,
+  onBack,
+  backLabel,
+  onEditText,
 }: {
   canvas: React.ReactNode;
   preview3D: boolean;
   onTogglePreview: () => void;
   onShare: () => void;
+  onBack: () => void;
+  backLabel: string;
+  onEditText: (elementId: string) => void;
 }) {
   const [leftTab, setLeftTab] = useState<"add" | "layers">("add");
 
@@ -64,10 +69,14 @@ export function DesktopEditorChrome({
       {/* Top Toolbar */}
       <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border bg-card px-4">
         <div className="flex min-w-0 items-center gap-3">
-          <Button variant="ghost" size="icon-sm" aria-label="Back to dashboard" asChild>
-            <Link href="/dashboard">
-              <ArrowLeft className="size-4" />
-            </Link>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={backLabel}
+            onClick={onBack}
+          >
+            <ArrowLeft className="size-4" />
           </Button>
           <BrandLogo showWordmark={false} href="/dashboard" />
           <Input
@@ -208,7 +217,7 @@ export function DesktopEditorChrome({
             Properties
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto p-4">
-            <PropertiesPanel />
+            <PropertiesPanel onEditText={onEditText} />
           </div>
         </aside>
       </div>
