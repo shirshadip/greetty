@@ -1,36 +1,57 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Greetty
 
-## Getting Started
+Design animated, foldable greeting cards in 2D, preview them folding open in 3D, export them for print or video, and share them privately or via link.
 
-First, run the development server:
+> **New here?** Follow the complete step-by-step setup guide in **[SETUP.md](./SETUP.md)** (Neon Postgres schema, Clerk OAuth + usernames, webhooks, `.env`, and verification checklist).
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
+## Current Status
+
+**Phase 1 complete:** Project setup, Clerk authentication + verified webhook sync, Neon Postgres + Drizzle ORM schema, landing page, auth pages, dashboard CRUD, ownership-checked API routes, and Phase 1 shells for `/editor/[cardId]`, `/templates`, `/shared`, and `/profile`.
+
+## Tech Stack
+
+- **Framework:** Next.js `16.5.3` (App Router, Turbopack, Cache Components, React Compiler) + TypeScript
+- **UI:** Tailwind CSS `4.3.3`, Radix UI / shadcn-style components, Lucide icons, Framer Motion (`motion`), Sonner
+- **Auth:** Clerk (`@clerk/nextjs@7.15.3` — Google, Facebook, GitHub, email + password, usernames, `verifyWebhook`)
+- **Database:** Neon Postgres + Drizzle ORM (`drizzle-orm@0.45.4`, `@neondatabase/serverless`)
+- **Validation:** Zod (`zod@4.6.7`)
+
+## Quick Start
+
+1. Run [`sql/schema.sql`](./sql/schema.sql) once in the **Neon SQL Editor**.
+2. Fill in `.env` using [`.env.example`](./.env.example) as a reference (details in [SETUP.md](./SETUP.md)).
+3. Install dependencies and start the dev server:
+
+```powershell
+cd D:\Greetty\greetty
+bun install
 bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Scripts
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Command | Description |
+| --- | --- |
+| `bun dev` | Start development server |
+| `bun run build` | Build for production |
+| `bun run start` | Run production server |
+| `bun run lint` | Run ESLint |
+| `bunx tsc --noEmit` | Run TypeScript typecheck |
+| `bun run --bun next typegen` | Regenerate Next.js route types |
 
-## Learn More
+## Routes
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| Route | Access | Description |
+| --- | --- | --- |
+| `/` | Public | Landing page with interactive folding card preview |
+| `/sign-in`, `/sign-up` | Public | Clerk sign-in and sign-up |
+| `/dashboard` | Auth required | Cards library with search, filters, create, rename, duplicate, delete |
+| `/editor/[cardId]` | Owner only | Card studio shell & page strip (2D editor arrives in Phase 2) |
+| `/templates` | Public | Template category showcase (Phase 7) |
+| `/shared` | Auth required | Cards shared with you (Phase 6) |
+| `/profile` | Auth required | Clerk profile, username, avatar & connected accounts |
+| `/api/webhooks/clerk` | Webhook (verified) | Syncs Clerk `user.created`, `user.updated`, `user.deleted` |
+| `/api/cards` | Auth required | `GET` list, `POST` create |
+| `/api/cards/[cardId]` | Owner only | `GET`, `PATCH`, `DELETE` |

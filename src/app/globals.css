@@ -1,26 +1,114 @@
 @import "tailwindcss";
+@import "tw-animate-css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+@custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --font-sans: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-fraunces), Georgia, Cambria, serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+:root {
+  --background: #faf8f5;
+  --foreground: #1c1917;
+  --paper: #fffdf9;
+  --ink: #1c1917;
+  --card: #ffffff;
+  --card-foreground: #1c1917;
+  --popover: #ffffff;
+  --popover-foreground: #1c1917;
+  --primary: #e8506a;
+  --primary-foreground: #ffffff;
+  --secondary: #f2ece4;
+  --secondary-foreground: #292524;
+  --muted: #f4efe8;
+  --muted-foreground: #6b635c;
+  --accent: #fceef1;
+  --accent-foreground: #a5243d;
+  --destructive: #d92d20;
+  --destructive-foreground: #ffffff;
+  --border: #e6dfd5;
+  --input: #dfd7cc;
+  --ring: #e8506a;
+  --radius: 0.75rem;
+}
+
+.dark {
+  --background: #141210;
+  --foreground: #f6f2ec;
+  --paper: #1c1917;
+  --ink: #f6f2ec;
+  --card: #1d1a17;
+  --card-foreground: #f6f2ec;
+  --popover: #211d1a;
+  --popover-foreground: #f6f2ec;
+  --primary: #f0657d;
+  --primary-foreground: #18090c;
+  --secondary: #2a2521;
+  --secondary-foreground: #f0e9df;
+  --muted: #26211e;
+  --muted-foreground: #a79e95;
+  --accent: #361c22;
+  --accent-foreground: #ffb8c4;
+  --destructive: #ef4444;
+  --destructive-foreground: #ffffff;
+  --border: #332d28;
+  --input: #3c352f;
+  --ring: #f0657d;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    text-rendering: optimizeLegibility;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* Tactile dotted craft mat background used softly on studio headers & hero */
+.craft-grid {
+  background-image: radial-gradient(color-mix(in srgb, var(--foreground) 9%, transparent) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+/* Paper shadow for cards and floating panels */
+.paper-shadow {
+  box-shadow:
+    0 1px 2px rgba(28, 25, 23, 0.04),
+    0 8px 24px -10px rgba(28, 25, 23, 0.09);
+}
+
+.paper-shadow-lg {
+  box-shadow:
+    0 2px 6px rgba(28, 25, 23, 0.05),
+    0 22px 48px -18px rgba(28, 25, 23, 0.16);
 }
