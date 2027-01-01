@@ -33,6 +33,21 @@ const FoldingCardPreview3D = dynamic(
   },
 );
 
+const KonvaPagePreview = dynamic(
+  () =>
+    import("@/components/cards/konva-page-preview").then(
+      (m) => m.KonvaPagePreview,
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-full w-full items-center justify-center bg-card text-xs text-muted-foreground">
+        Rendering preview...
+      </div>
+    ),
+  },
+);
+
 export function PublicCardViewer({ card }: { card: PublicCardDetail }) {
   const [mode, setMode] = useState<"2d" | "3d">(
     card.fold === "single" ? "2d" : "3d",
@@ -187,9 +202,9 @@ export function PublicCardViewer({ card }: { card: PublicCardDetail }) {
           <div className="flex min-h-[420px] items-center justify-center p-6 sm:min-h-[520px] sm:p-10 craft-grid">
             <div
               style={aspectStyle}
-              className="w-full max-w-[380px] overflow-hidden rounded-lg shadow-[0_22px_50px_-20px_rgba(28,25,23,0.3)] ring-1 ring-black/5"
+              className="w-full max-w-[400px] overflow-hidden rounded-lg shadow-[0_22px_50px_-20px_rgba(28,25,23,0.3)] ring-1 ring-black/5"
             >
-              <TemplateCanvasPreview
+              <KonvaPagePreview
                 content={activePage?.content ?? null}
                 widthMm={card.widthMm}
                 heightMm={card.heightMm}

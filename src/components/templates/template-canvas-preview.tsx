@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import {
   buildHeartPoints,
   getCardCanvasSize,
@@ -35,11 +35,89 @@ function polygonPathPoints(cx: number, cy: number, sides: number, radius: number
   return pts.join(" ");
 }
 
+function estimateCharUnits(char: string): number {
+  const code = char.codePointAt(0) ?? 0;
+  // Wide glyphs & emoji take roughly ~1.1em instead of ~0.56em
+  if (code > 0x2000) return 1.15;
+  if (/[MW@#%&]/.test(char)) return 0.85;
+  if (/[iltjf.,!'|:;()[\] ]/.test(char)) return 0.34;
+  if (/[A-Z]/.test(char)) return 0.68;
+  return 0.56;
+}
+
+function wrapTextForSvg(
+  text: string,
+  maxWidth: number,
+  fontSize: number,
+  letterSpacing = 0,
+): string[] {
+  const safeWidth = Math.max(24, maxWidth);
+  const result: string[] = [];
+
+  for (const rawParagraph of text.split("\n")) {
+    if (!rawParagraph.trim()) {
+      result.push("");
+      continue;
+    }
+
+    const words = rawParagraph.split(/(\s+)/);
+    let currentLine = "";
+    let currentWidth = 0;
+
+    const measure = (segment: string) => {
+      let total = 0;
+      for (const ch of segment) {
+        total += estimateCharUnits(ch) * fontSize + letterSpacing;
+      }
+      return total;
+    };
+
+    for (const token of words) {
+      const tokenWidth = measure(token);
+      if (currentLine && currentWidth + tokenWidth > safeWidth) {
+        result.push(currentLine.trimEnd());
+        const trimmed = token.trimStart();
+        currentLine = trimmed;
+        currentWidth = measure(trimmed);
+        // Break a single extra-long word if it exceeds safeWidth alone
+        while (currentWidth > safeWidth && currentLine.length > 1) {
+          let splitAt = 1;
+          let acc = 0;
+          const chars = Array.from(currentLine);
+          for (let i = 0; i < chars.length; i++) {
+            const cw = estimateCharUnits(chars[i]) * fontSize + letterSpacing;
+            if (acc + cw > safeWidth && i > 0) break;
+            acc += cw;
+            splitAt = i + 1;
+          }
+          result.push(chars.slice(0, splitAt).join(""));
+          currentLine = chars.slice(splitAt).join("");
+          currentWidth = measure(currentLine);
+        }
+      } else {
+        currentLine += token;
+        currentWidth += tokenWidth;
+      }
+    }
+
+    if (currentLine || rawParagraph.length > 0) {
+      result.push(currentLine.trimEnd());
+    }
+  }
+
+  return result.length > 0 ? result : [""];
+}
+
 function renderElementSvg(el: CanvasElement, key: string) {
   if (!el.visible) return null;
 
   if (el.type === "text") {
-    const lines = el.text.split("\n");
+    const lines = wrapTextForSvg(
+      el.text,
+      el.width,
+      el.fontSize,
+      el.letterSpacing ?? 0,
+    );
     const lineHeightPx = el.fontSize * (el.lineHeight ?? 1.22);
     const anchor =
       el.align === "center" ? "middle" : el.align === "right" ? "end" : "start";
@@ -249,6 +327,7 @@ export function TemplateCanvasPreview({
   className?: string;
 }) {
   const [thumbFailed, setThumbFailed] = useState(false);
+  const uniqueId = useId();
 
   if (thumbnailUrl && !thumbFailed) {
     return (
@@ -265,7 +344,7 @@ export function TemplateCanvasPreview({
 
   const { width, height } = getCardCanvasSize(widthMm, heightMm);
   const grad = content?.backgroundGradient;
-  const gradId = `tg-${width}-${height}-${(content?.background ?? "w").replace(/[^a-z0-9]/gi, "")}-${grad?.from.replace(/[^a-z0-9]/gi, "") ?? "n"}`;
+  const gradId = `tg-${uniqueId.replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const gradPts = grad ? gradientPointsForAngle(width, height, grad.angle) : null;
 
   return (
