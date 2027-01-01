@@ -2,17 +2,24 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
+  Check,
+  Copy,
   Download,
+  ExternalLink,
   FileImage,
   FileText,
   Film,
+  Globe,
   Link2,
   Loader2,
+  Lock,
+  RefreshCw,
   Share2,
   Video,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -62,13 +69,16 @@ export function ExportDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const cardId = useEditorStore((s) => s.cardId);
   const title = useEditorStore((s) => s.title);
   const fold = useEditorStore((s) => s.fold);
   const pages = useEditorStore((s) => s.pages);
   const activePageId = useEditorStore((s) => s.activePageId);
   const widthMm = useEditorStore((s) => s.widthMm);
   const heightMm = useEditorStore((s) => s.heightMm);
+  const isPublic = useEditorStore((s) => s.isPublic);
   const shareSlug = useEditorStore((s) => s.shareSlug);
+  const setSharing = useEditorStore((s) => s.setSharing);
 
   const abortRef = useRef<AbortController | null>(null);
   const previewUrlRef = useRef<string | null>(null);
@@ -101,6 +111,8 @@ export function ExportDialog({
 
   const [preparedFile, setPreparedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [shareBusy, setShareBusy] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
 
   const activePage = pages.find((p) => p.id === activePageId) ?? pages[0];
 
@@ -274,8 +286,71 @@ export function ExportDialog({
     }
   }
 
-  async function copyLink() {
-    const shareUrl = `${window.location.origin}/c/${shareSlug}`;
+  const publicPath = shareSlug ? `/c/${shareSlug}` : "";
+
+  function getPublicUrl(slug = shareSlug): string {
+    if (!slug || typeof window === "undefined") return "";
+    return `${window.location.origin}/c/${slug}`;
+  }
+
+  async function updatePublicSharing(payload: {
+    isPublic?: boolean;
+    regenerateShareSlug?: boolean;
+  }) {
+    if (!cardId) return;
+    setShareBusy(true);
+    try {
+      const res = await fetch(`/api/cards/${cardId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(data?.error ?? `HTTP ${res.status}`);
+      }
+      const data = (await res.json()) as {
+        card: { isPublic: boolean; shareSlug: string };
+      };
+      setSharing({
+        isPublic: data.card.isPublic,
+        shareSlug: data.card.shareSlug,
+      });
+
+      if (payload.regenerateShareSlug) {
+        toast.success("New preview link created", {
+          description: "The previous URL no longer works.",
+        });
+      } else if (data.card.isPublic) {
+        toast.success("Public preview link enabled");
+      } else {
+        toast.success("Public link turned off (card is private)");
+      }
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Could not update sharing settings",
+      );
+    } finally {
+      setShareBusy(false);
+    }
+  }
+
+  async function copyPublicLink() {
+    const url = getPublicUrl();
+    if (!url) return;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedLink(true);
+      toast.success("Public preview link copied");
+      setTimeout(() => setCopiedLink(false), 1800);
+    } catch {
+      toast.error("Could not copy link");
+    }
+  }
+
+  async function sharePublicLink() {
+    const shareUrl = getPublicUrl();
+    if (!shareUrl) return;
     if (typeof navigator !== "undefined" && navigator.share) {
       try {
         await navigator.share({ title, url: shareUrl });
@@ -284,12 +359,7 @@ export function ExportDialog({
         if (err instanceof DOMException && err.name === "AbortError") return;
       }
     }
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-      toast.success("Card link copied");
-    } catch {
-      toast.error("Could not copy link");
-    }
+    await copyPublicLink();
   }
 
   const progressPct =
@@ -801,16 +871,133 @@ export function ExportDialog({
             </div>
           )}
 
-          <div className="border-t border-border pt-3">
-            <Button
-              type="button"
-              variant="secondary"
-              className="min-h-10 w-full"
-              onClick={copyLink}
-            >
-              <Link2 className="size-4" />
-              Copy or share link
-            </Button>
+          {/* Public Preview Link Section */}
+          <div className="space-y-3 rounded-xl border border-border bg-card p-3.5">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0 space-y-0.5">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-semibold text-foreground">
+                    Public preview link
+                  </span>
+                  {isPublic ? (
+                    <Badge variant="success" className="gap-1 text-[10px]">
+                      <Globe className="size-2.5" />
+                      Public
+                    </Badge>
+                  ) : (
+                    <Badge variant="outline" className="gap-1 text-[10px]">
+                      <Lock className="size-2.5" />
+                      Private
+                    </Badge>
+                  )}
+                </div>
+                <p className="text-[11px] leading-snug text-muted-foreground">
+                  {isPublic
+                    ? "Anyone with this URL can preview the card in 2D and 3D without signing in."
+                    : "Only you can open this card until you turn on a public preview URL."}
+                </p>
+              </div>
+            </div>
+
+            {isPublic && shareSlug ? (
+              <div className="space-y-2">
+                <div className="flex items-center gap-1.5">
+                  <input
+                    readOnly
+                    aria-label="Public preview URL"
+                    value={publicPath}
+                    onFocus={(e) => e.currentTarget.select()}
+                    className="h-9 min-w-0 flex-1 rounded-lg border border-input bg-background px-2.5 font-mono text-[11px] text-foreground outline-none"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon-sm"
+                    className="size-9 shrink-0"
+                    aria-label="Copy public link"
+                    onClick={copyPublicLink}
+                  >
+                    {copiedLink ? (
+                      <Check className="size-3.5" />
+                    ) : (
+                      <Copy className="size-3.5" />
+                    )}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon-sm"
+                    className="size-9 shrink-0"
+                    aria-label="Open public preview"
+                    asChild
+                  >
+                    <a
+                      href={publicPath}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <ExternalLink className="size-3.5" />
+                    </a>
+                  </Button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="min-h-9"
+                    onClick={sharePublicLink}
+                  >
+                    <Link2 className="size-3.5" />
+                    Share link
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="min-h-9"
+                    disabled={shareBusy}
+                    onClick={() =>
+                      updatePublicSharing({ regenerateShareSlug: true })
+                    }
+                  >
+                    {shareBusy ? (
+                      <Loader2 className="size-3.5 animate-spin" />
+                    ) : (
+                      <RefreshCw className="size-3.5" />
+                    )}
+                    New link
+                  </Button>
+                </div>
+
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="min-h-8 w-full text-xs text-muted-foreground hover:text-destructive"
+                  disabled={shareBusy}
+                  onClick={() => updatePublicSharing({ isPublic: false })}
+                >
+                  <Lock className="size-3.5" />
+                  Turn off public link
+                </Button>
+              </div>
+            ) : (
+              <Button
+                type="button"
+                variant="secondary"
+                className="min-h-10 w-full"
+                disabled={shareBusy || !cardId}
+                onClick={() => updatePublicSharing({ isPublic: true })}
+              >
+                {shareBusy ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <Globe className="size-4" />
+                )}
+                Create public preview link
+              </Button>
+            )}
           </div>
         </div>
       </DialogContent>

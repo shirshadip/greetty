@@ -4,6 +4,7 @@ import Link from "next/link";
 import { motion } from "motion/react";
 import {
   Copy,
+  ExternalLink,
   Globe,
   Lock,
   MoreHorizontal,
@@ -150,6 +151,18 @@ export function CardTile({
                   Open in editor
                 </Link>
               </DropdownMenuItem>
+              {card.isPublic && (
+                <DropdownMenuItem asChild>
+                  <Link
+                    href={`/c/${card.shareSlug}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <ExternalLink className="size-4" />
+                    Open public preview
+                  </Link>
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem onSelect={() => onRename(card)}>
                 <PencilLine className="size-4" />
                 Rename

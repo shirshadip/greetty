@@ -83,9 +83,15 @@ export async function PATCH(req: Request, context: RouteContext) {
 
   try {
     const db = getDb();
+    const { regenerateShareSlug, ...fields } = parsedInput.data;
+    const updatePayload: Partial<typeof cards.$inferInsert> = { ...fields };
+    if (regenerateShareSlug) {
+      updatePayload.shareSlug = crypto.randomUUID().replace(/-/g, "");
+    }
+
     const [updated] = await db
       .update(cards)
-      .set(parsedInput.data)
+      .set(updatePayload)
       .where(and(eq(cards.id, parsedId.data), eq(cards.ownerId, userId)))
       .returning();
 

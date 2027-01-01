@@ -49,6 +49,25 @@ export interface CardDetail extends CardSummary {
   pages: CardPageRecord[];
 }
 
+export interface PublicCardCreator {
+  username: string;
+  displayName: string | null;
+  avatarUrl: string | null;
+}
+
+/** Public viewer payload returned by /c/[shareSlug] — excludes ownerId & email. */
+export interface PublicCardDetail {
+  id: string;
+  title: string;
+  fold: FoldType;
+  widthMm: number;
+  heightMm: number;
+  shareSlug: string;
+  updatedAt: string;
+  creator: PublicCardCreator;
+  pages: CardPageRecord[];
+}
+
 export interface FoldMeta {
   value: FoldType;
   label: string;

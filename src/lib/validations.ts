@@ -17,6 +17,13 @@ export const pageRoleSchema = z.enum([
 
 export const cardIdSchema = z.string().uuid("Invalid card ID");
 
+export const shareSlugSchema = z
+  .string()
+  .trim()
+  .min(8, "Invalid share link")
+  .max(128, "Invalid share link")
+  .regex(/^[a-zA-Z0-9_-]+$/, "Invalid share link");
+
 export const createCardSchema = z.object({
   title: z
     .string()
@@ -51,6 +58,7 @@ export const updateCardSchema = z
     widthMm: z.coerce.number().int().min(40).max(600).optional(),
     heightMm: z.coerce.number().int().min(40).max(600).optional(),
     isPublic: z.boolean().optional(),
+    regenerateShareSlug: z.boolean().optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {
     message: "At least one field must be provided",

@@ -46,6 +46,7 @@ interface EditorState {
   setPan: (pan: { x: number; y: number }) => void;
   setGuides: (guides: SnapGuide[]) => void;
   setSaveStatus: (status: SaveStatus) => void;
+  setSharing: (patch: { isPublic: boolean; shareSlug?: string }) => void;
   markSaved: () => void;
 
   // Element ops
@@ -162,6 +163,12 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   setGuides: (guides) => set({ guides }),
 
   setSaveStatus: (saveStatus) => set({ saveStatus }),
+
+  setSharing: ({ isPublic, shareSlug }) =>
+    set((state) => ({
+      isPublic,
+      shareSlug: shareSlug ?? state.shareSlug,
+    })),
 
   markSaved: () => set({ isDirty: false, saveStatus: "saved" }),
 
