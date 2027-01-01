@@ -3,6 +3,7 @@
 // Adapted from orcanva (MIT License, Copyright (c) 2026 OrcDev)
 // See THIRD_PARTY_NOTICES.md for attribution.
 
+import { useState } from "react";
 import {
   AlignCenter,
   AlignLeft,
@@ -12,10 +13,15 @@ import {
   ClipboardPaste,
   Copy,
   CopyPlus,
+  Link2,
   Lock,
+  Maximize2,
+  Minus,
   Pencil,
+  Plus,
   Scissors,
   Trash2,
+  Unlink2,
   Unlock,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -25,6 +31,7 @@ import { Label } from "@/components/ui/label";
 import {
   COLOR_SWATCHES,
   EDITOR_FONT_OPTIONS,
+  getCardCanvasSize,
 } from "@/lib/editor/geometry";
 import { cn } from "@/lib/utils";
 import { useEditorStore } from "@/store/editor-store";
@@ -37,7 +44,10 @@ export function PropertiesPanel({
   const pages = useEditorStore((s) => s.pages);
   const activePageId = useEditorStore((s) => s.activePageId);
   const selectedId = useEditorStore((s) => s.selectedId);
+  const widthMm = useEditorStore((s) => s.widthMm);
+  const heightMm = useEditorStore((s) => s.heightMm);
   const clipboard = useEditorStore((s) => s.clipboard);
+  const [lockRatio, setLockRatio] = useState(true);
   const updateElement = useEditorStore((s) => s.updateElement);
   const deleteElement = useEditorStore((s) => s.deleteElement);
   const duplicateElement = useEditorStore((s) => s.duplicateElement);
@@ -466,8 +476,198 @@ export function PropertiesPanel({
         </section>
       )}
 
-      {/* Shape corner radius */}
-      {selected.type === "shape" && selected.shape === "rect" && (
+      {/* Size & Resize controls for images and shapes */}
+      {(selected.type === "image" || selected.type === "shape") && (() => {
+        const cardSize = getCardCanvasSize(widthMm, heightMm);
+        const ratio = selected.width / Math.max(1, selected.height);
+
+        const applySize = (nextW: number, nextH: number, center?: boolean) => {
+          const w = Math.max(16, Math.min(2000, Math.round(nextW)));
+          const h = Math.max(16, Math.min(2000, Math.round(nextH)));
+          updateElement(selected.id, {
+            width: w,
+            height: h,
+            ...(center
+              ? {
+                  x: Math.round((cardSize.width - w) / 2),
+                  y: Math.round((cardSize.height - h) / 2),
+                }
+              : {}),
+          });
+        };
+
+        const scaleBy = (factor: number) => {
+          const nextW = Math.max(16, Math.min(2000, Math.round(selected.width * factor)));
+          const nextH = Math.max(16, Math.min(2000, Math.round(selected.height * factor)));
+          const dx = (selected.width - nextW) / 2;
+          const dy = (selected.height - nextH) / 2;
+          updateElement(selected.id, {
+            width: nextW,
+            height: nextH,
+            x: Math.round(selected.x + dx),
+            y: Math.round(selected.y + dy),
+          });
+        };
+
+        const fitWidth = () => {
+          const w = cardSize.width;
+          const h = w / Math.max(0.05, ratio);
+          applySize(w, h, true);
+        };
+
+        const fillCard = () => {
+          const scale = Math.max(
+            cardSize.width / Math.max(1, selected.width),
+            cardSize.height / Math.max(1, selected.height),
+          );
+          applySize(selected.width * scale, selected.height * scale, true);
+        };
+
+        const halfCard = () => {
+          const w = Math.round(cardSize.width * 0.55);
+          const h = w / Math.max(0.05, ratio);
+          applySize(w, h, true);
+        };
+
+        const centerOnCard = () => {
+          updateElement(selected.id, {
+            x: Math.round((cardSize.width - selected.width) / 2),
+            y: Math.round((cardSize.height - selected.height) / 2),
+          });
+        };
+
+        return (
+          <section className="space-y-2.5">
+            <div className="flex items-center justify-between">
+              <Label className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+                Size &amp; Resize
+              </Label>
+              <button
+                type="button"
+                aria-pressed={lockRatio}
+                onClick={() => setLockRatio((v) => !v)}
+                className={cn(
+                  "inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-medium cursor-pointer",
+                  lockRatio
+                    ? "border-primary/40 bg-accent text-accent-foreground"
+                    : "border-border bg-card text-muted-foreground",
+                )}
+              >
+                {lockRatio ? <Link2 className="size-3" /> : <Unlink2 className="size-3" />}
+                Ratio
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1">
+                <Label htmlFor="el-width" className="text-[11px] text-muted-foreground">
+                  Width (px)
+                </Label>
+                <Input
+                  id="el-width"
+                  type="number"
+                  min={16}
+                  max={2000}
+                  value={Math.round(selected.width)}
+                  onChange={(e) => {
+                    const nextW = Number(e.target.value) || 16;
+                    const nextH = lockRatio
+                      ? nextW / Math.max(0.05, ratio)
+                      : selected.height;
+                    applySize(nextW, nextH);
+                  }}
+                  className="h-9 font-mono text-xs"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="el-height" className="text-[11px] text-muted-foreground">
+                  Height (px)
+                </Label>
+                <Input
+                  id="el-height"
+                  type="number"
+                  min={16}
+                  max={2000}
+                  value={Math.round(selected.height)}
+                  onChange={(e) => {
+                    const nextH = Number(e.target.value) || 16;
+                    const nextW = lockRatio ? nextH * ratio : selected.width;
+                    applySize(nextW, nextH);
+                  }}
+                  className="h-9 font-mono text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="min-h-9 flex-1 gap-1 text-xs"
+                onClick={() => scaleBy(0.85)}
+              >
+                <Minus className="size-3.5" />
+                Smaller
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="min-h-9 flex-1 gap-1 text-xs"
+                onClick={() => scaleBy(1.18)}
+              >
+                <Plus className="size-3.5" />
+                Larger
+              </Button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-1.5">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="min-h-8 text-[11px]"
+                onClick={fitWidth}
+              >
+                Fit width
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="min-h-8 gap-1 text-[11px]"
+                onClick={fillCard}
+              >
+                <Maximize2 className="size-3" />
+                Fill card
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="min-h-8 text-[11px]"
+                onClick={halfCard}
+              >
+                Medium
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="min-h-8 text-[11px]"
+                onClick={centerOnCard}
+              >
+                Center
+              </Button>
+            </div>
+          </section>
+        );
+      })()}
+
+      {/* Corner radius for rectangles and images */}
+      {((selected.type === "shape" && selected.shape === "rect") ||
+        selected.type === "image") && (
         <div className="space-y-1.5">
           <div className="flex justify-between text-xs text-muted-foreground">
             <span>Corner radius</span>
@@ -476,7 +676,7 @@ export function PropertiesPanel({
           <input
             type="range"
             min={0}
-            max={60}
+            max={selected.type === "image" ? 120 : 60}
             value={selected.cornerRadius ?? 0}
             onChange={(e) =>
               updateElement(selected.id, { cornerRadius: Number(e.target.value) })

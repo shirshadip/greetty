@@ -81,6 +81,35 @@ function renderElementSvg(el: CanvasElement, key: string) {
     const transform = el.rotation
       ? `rotate(${el.rotation} ${el.x} ${el.y})`
       : undefined;
+    const radius = el.cornerRadius ?? 0;
+    const clipId = `clip-${key.replace(/[^a-zA-Z0-9_-]/g, "")}`;
+    if (radius > 0) {
+      return (
+        <g key={key} transform={transform} opacity={el.opacity}>
+          <defs>
+            <clipPath id={clipId}>
+              <rect
+                x={el.x}
+                y={el.y}
+                width={el.width}
+                height={el.height}
+                rx={radius}
+                ry={radius}
+              />
+            </clipPath>
+          </defs>
+          <image
+            href={el.src}
+            x={el.x}
+            y={el.y}
+            width={el.width}
+            height={el.height}
+            clipPath={`url(#${clipId})`}
+            preserveAspectRatio="xMidYMid slice"
+          />
+        </g>
+      );
+    }
     return (
       <image
         key={key}

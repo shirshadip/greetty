@@ -50,15 +50,23 @@ import type { CanvasElement, ImageElement } from "@/types/editor";
 
 const GUIDE_COLOR = "#6d28d9";
 
-function useLoadedImage(src: string): HTMLImageElement | null {
+function useLoadedImage(
+  src: string,
+  onReady?: () => void,
+): HTMLImageElement | null {
   const [image, setImage] = useState<HTMLImageElement | null>(null);
 
   useEffect(() => {
     let active = true;
     const img = new window.Image();
-    img.crossOrigin = "anonymous";
+    if (!src.startsWith("data:") && !src.startsWith("blob:")) {
+      img.crossOrigin = "anonymous";
+    }
     img.onload = () => {
-      if (active) setImage(img);
+      if (active) {
+        setImage(img);
+        onReady?.();
+      }
     };
     img.onerror = () => {
       if (active) setImage(null);
@@ -67,7 +75,7 @@ function useLoadedImage(src: string): HTMLImageElement | null {
     return () => {
       active = false;
     };
-  }, [src]);
+  }, [src, onReady]);
 
   return image;
 }
@@ -75,11 +83,13 @@ function useLoadedImage(src: string): HTMLImageElement | null {
 function ImageNode({
   el,
   commonProps,
+  onReady,
 }: {
   el: ImageElement;
   commonProps: Record<string, unknown>;
+  onReady?: () => void;
 }) {
-  const img = useLoadedImage(el.src);
+  const img = useLoadedImage(el.src, onReady);
   if (!img) {
     return (
       <Rect
@@ -97,7 +107,7 @@ function ImageNode({
       image={img}
       width={el.width}
       height={el.height}
-      cornerRadius={el.cornerRadius ?? 8}
+      cornerRadius={el.cornerRadius ?? 0}
     />
   );
 }
@@ -132,6 +142,10 @@ export function CardCanvas({
     x: number;
     y: number;
   } | null>(null);
+  const [imageLoadTick, setImageLoadTick] = useState(0);
+  const handleImageReady = useCallback(() => {
+    setImageLoadTick((n) => n + 1);
+  }, []);
 
   const isCoarse = useCoarsePointer();
 
@@ -218,7 +232,15 @@ export function CardCanvas({
       tr.nodes([]);
     }
     tr.getLayer()?.batchDraw();
-  }, [selectedId, selectedElement?.locked, selectedElement?.visible, activePageId, elements.length]);
+  }, [
+    selectedId,
+    selectedElement?.locked,
+    selectedElement?.visible,
+    selectedElement?.type,
+    activePageId,
+    elements.length,
+    imageLoadTick,
+  ]);
 
   const clearLongPress = useCallback(() => {
     if (longPressTimerRef.current) {
@@ -543,7 +565,14 @@ export function CardCanvas({
                   }
 
                   if (el.type === "image") {
-                    return <ImageNode key={el.id} el={el} commonProps={commonProps} />;
+                    return (
+                      <ImageNode
+                        key={el.id}
+                        el={el}
+                        commonProps={commonProps}
+                        onReady={handleImageReady}
+                      />
+                    );
                   }
 
                   if (el.shape === "circle") {
@@ -695,6 +724,7 @@ export function CardCanvas({
 
           <Transformer
             ref={transformerRef}
+            keepRatio={selectedElement?.type === "image"}
             borderStroke={GUIDE_COLOR}
             borderStrokeWidth={1.5}
             anchorStroke={GUIDE_COLOR}
